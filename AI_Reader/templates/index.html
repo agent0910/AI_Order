@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp Order Cleaner — FMCG Dispatch Sheet</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+            <rect x="9" y="3" width="6" height="4" rx="1" />
+            <path d="m9 14 2 2 4-4" />
+          </svg>
+        </div>
+        <div>
+          <h1>WhatsApp Order Cleaner</h1>
+          <p class="subtitle">Convert messy retail WhatsApp orders into an Excel-ready CSV without silent guessing</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="toggle-ai-settings-btn" class="status-pill" type="button">
+          <span class="status-dot" id="ai-status-dot"></span>
+          <span id="ai-status-text">Checking AI Engine...</span>
+        </button>
+        <button id="open-catalog-btn" class="btn btn-outline btn-sm" type="button">
+          Catalog (11 SKUs)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Collapsible AI Settings -->
+    <section id="ai-settings-panel" class="card settings-panel hidden" aria-label="AI Provider Configuration">
+      <div class="settings-header">
+        <div>
+          <h2>Free AI Provider Setup</h2>
+          <p class="muted">
+            Use a server-configured key or paste your own free-tier API key (kept only in this browser session, never stored on disk).
+          </p>
+        </div>
+        <button id="close-settings-btn" class="btn btn-ghost btn-sm" type="button">Hide</button>
+      </div>
+      <div class="settings-grid">
+        <label class="field">
+          <span>LLM Provider (Free Tier)</span>
+          <select id="provider-select">
+            <option value="">Auto-detect server key</option>
+            <option value="gemini">Google AI Studio (Gemini)</option>
+            <option value="groq">Groq (Llama 3.3 70B)</option>
+            <option value="openrouter">OpenRouter (Free Tier)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>API Key (optional if configured on server)</span>
+          <input
+            id="api-key-input"
+            type="password"
+            placeholder="Paste Gemini, Groq, or OpenRouter key..."
+            autocomplete="off"
+          />
+        </label>
+
+        <label class="field">
+          <span>Model Override (optional)</span>
+          <input
+            id="model-input"
+            type="text"
+            placeholder="Default: gemini-2.5-flash / llama-3.3-70b-versatile"
+            autocomplete="off"
+          />
+        </label>
+      </div>
+      <p class="settings-hint">
+        Free keys: Google AI Studio (aistudio.google.com) • Groq (console.groq.com) • OpenRouter (openrouter.ai)
+      </p>
+    </section>
+
+    <!-- Input Section -->
+    <section class="card input-card">
+      <div class="section-head">
+        <div>
+          <h2>1. Paste Raw WhatsApp Messages</h2>
+          <p class="muted">Paste daily messages directly from WhatsApp Web or upload a <code>.txt</code> chat export (supports ~200+ messages per run).</p>
+        </div>
+        <div class="input-toolbar">
+          <button id="load-sample-btn" class="btn btn-outline btn-sm" type="button">Load 9 Sample Messages</button>
+          <label class="btn btn-outline btn-sm file-upload-btn">
+            Upload .txt
+            <input id="file-upload-input" type="file" accept=".txt,text/plain" hidden />
+          </label>
+          <button id="clear-input-btn" class="btn btn-ghost btn-sm" type="button">Clear</button>
+        </div>
+      </div>
+
+      <textarea
+        id="raw-messages-input"
+        rows="9"
+        placeholder="Example:
+bhaiya 2 peti parle g aur 5kg chini bhej do - Sharma Store
+Send 3 dozen Maggi + 1 case coke to Gupta General Store pls urgent
+2 surf excel - Lakshmi Stores
+..."
+      ></textarea>
+
+      <div class="input-footer">
+        <div class="input-meta">
+          <span id="line-counter" class="badge-neutral">0 lines pasted</span>
+        </div>
+        <div class="action-buttons">
+          <button id="preview-sample-btn" class="btn btn-outline" type="button" title="View expected output for the 9 sample messages without needing an API key">
+            Preview Sample Output (No Key)
+          </button>
+          <button id="process-btn" class="btn btn-primary" type="button">
+            Process Orders with AI
+          </button>
+        </div>
+      </div>
+
+      <div id="progress-box" class="progress-box hidden" role="status" aria-live="polite">
+        <div class="progress-text-row">
+          <span id="progress-label">Segmenting messages...</span>
+          <span id="progress-pct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-bar" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div id="error-banner" class="alert alert-error hidden" role="alert"></div>
+      <div id="preview-banner" class="alert alert-info hidden" role="status">
+        <strong>Offline Sample Preview:</strong> Showing deterministic validation results for the 9 sample messages. Connect a free Gemini, Groq, or OpenRouter key above to process custom WhatsApp batches live.
+      </div>
+    </section>
+
+    <!-- Results Area -->
+    <div id="results-area" class="hidden">
+      <!-- KPI Strip -->
+      <section class="kpi-grid" aria-label="Processing Summary">
+        <div class="kpi-card">
+          <span class="kpi-label">Messages Analyzed</span>
+          <strong id="kpi-total-messages" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card kpi-clean">
+          <span class="kpi-label">Clean Order Rows</span>
+          <strong id="kpi-clean-rows" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Shops Ready</span>
+          <strong id="kpi-unique-shops" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card kpi-review">
+          <span class="kpi-label">Needs Human Review</span>
+          <strong id="kpi-review-count" class="kpi-value">0</strong>
+        </div>
+      </section>
+
+      <!-- Clean Orders Table -->
+      <section class="card results-card">
+        <div class="section-head">
+          <div>
+            <div class="title-with-badge">
+              <h2>2. Clean Order Sheet</h2>
+              <span id="clean-count-pill" class="pill pill-green">0 rows</span>
+            </div>
+            <p class="muted">Verified against catalog P01–P11 with exact base-unit conversions. Ready to export.</p>
+          </div>
+          <div class="export-controls">
+            <label class="checkbox-label">
+              <input id="include-unit-checkbox" type="checkbox" />
+              <span>Include unit in CSV quantity (e.g. "96 packets")</span>
+            </label>
+            <button id="download-csv-btn" class="btn btn-success" type="button" disabled>
+              Download Clean CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="table-toolbar">
+          <input
+            id="clean-search-input"
+            type="search"
+            class="search-input"
+            placeholder="Filter orders by shop name, SKU, product, or notes..."
+          />
+          <span id="provider-used-badge" class="muted small-text"></span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="order-table" id="clean-orders-table">
+            <thead>
+              <tr>
+                <th>Shop Name</th>
+                <th>Product (P01–P11)</th>
+                <th>Quantity (Base Units)</th>
+                <th>Notes</th>
+                <th class="col-actions">Action</th>
+              </tr>
+            </thead>
+            <tbody id="clean-orders-tbody"></tbody>
+          </table>
+          <div id="clean-empty-state" class="empty-state hidden">
+            No clean order rows match the current filter.
+          </div>
+        </div>
+      </section>
+
+      <!-- Needs Human Review Section -->
+      <section class="card review-card">
+        <div class="section-head">
+          <div>
+            <div class="title-with-badge">
+              <h2>3. Needs Human Review</h2>
+              <span id="review-count-pill" class="pill pill-amber">0 items</span>
+            </div>
+            <p class="muted">
+              Held out of the CSV so errors never slip into dispatch: ambiguous variants (e.g. Surf Excel 500g vs 1kg), missing shop names, cancellations, repeat references, and chat messages.
+            </p>
+          </div>
+          <div class="review-header-actions">
+            <button id="dismiss-non-orders-btn" class="btn btn-outline btn-sm hidden" type="button">
+              Dismiss Casual Chat
+            </button>
+          </div>
+        </div>
+
+        <div id="review-filter-bar" class="filter-pills"></div>
+        <div id="review-list" class="review-list"></div>
+        <div id="review-empty-state" class="empty-state hidden">
+          All flagged items have been resolved or dismissed!
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Catalog Modal -->
+  <div id="catalog-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="catalog-modal-title">
+    <div class="modal-backdrop" id="catalog-backdrop"></div>
+    <div class="modal-dialog card">
+      <div class="section-head">
+        <div>
+          <h2 id="catalog-modal-title">Distributor Product Catalog (P01–P11)</h2>
+          <p class="muted">Every clean row must strictly match one of these 11 SKUs and convert to its base unit.</p>
+        </div>
+        <button id="close-catalog-btn" class="btn btn-ghost btn-sm" type="button">Close</button>
+      </div>
+      <div class="table-wrap">
+        <table class="order-table catalog-table">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Product</th>
+              <th>Base Unit</th>
+              <th>Pack Conversions</th>
+            </tr>
+          </thead>
+          <tbody id="catalog-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script id="initial-data" type="application/json">
+    {{ {"capabilities": capabilities, "catalog": catalog} | tojson }}
+  </script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
