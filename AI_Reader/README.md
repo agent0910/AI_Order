@@ -56,7 +56,7 @@ To keep your order sheet trustworthy, here is what this version intentionally **
 This app uses only **free-tier** tools and hosting:
 - **Backend & Web UI**: Python (`Flask`) + vanilla HTML/CSS/JS (no paid services, no login wall).
 - **AI Engine (choose any free tier)**:
-  - **Google AI Studio (Gemini)** — `GEMINI_API_KEY` (default: `gemini-2.5-flash`)
+  - **Google AI Studio (Gemini)** — `GEMINI_API_KEY` (default: `gemini-3.5-flash-lite`)
   - **Groq** — `GROQ_API_KEY` (default: `llama-3.3-70b-versatile`)
   - **OpenRouter** — `OPENROUTER_API_KEY` (default: `openrouter/free`)
 
