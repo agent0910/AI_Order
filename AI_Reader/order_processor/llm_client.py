@@ -13,7 +13,7 @@ from .catalog import CATALOG
 
 
 DEFAULT_MODELS: Dict[str, str] = {
-    "gemini": "gemini-2.5-flash",
+    "gemini": "gemini-3.5-flash-lite",
     "groq": "llama-3.3-70b-versatile",
     "openrouter": "openrouter/free",
 }
